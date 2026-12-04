@@ -2,14 +2,11 @@ package com.example.sonido_vivo_pedido.security;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
-
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-
 import lombok.RequiredArgsConstructor;
-
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -42,6 +39,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String correo = claims.getSubject();
                 String rol = claims.get("rol", String.class);
 
+                Number idNum = claims.get("idUsuario", Number.class);
+                Long idUsuario = (idNum != null) ? idNum.longValue() : null;
+
                 if (correo != null && !correo.isBlank()
                         && rol != null
                         && (rol.equals("CLIENTE")
@@ -57,6 +57,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     null,
                                     List.of(autoridad)
                             );
+
+                    autenticacion.setDetails(idUsuario);
 
                     SecurityContextHolder.getContext()
                             .setAuthentication(autenticacion);
