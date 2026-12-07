@@ -1,5 +1,6 @@
 package com.example.sonido_vivo_pedido.controller;
 
+import com.example.sonido_vivo_pedido.dto.EstadoPedidoRequest;
 import com.example.sonido_vivo_pedido.dto.PedidoRequest;
 import com.example.sonido_vivo_pedido.dto.PedidoResponse;
 import com.example.sonido_vivo_pedido.service.PedidoService;
@@ -10,6 +11,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -60,5 +62,13 @@ public class PedidoController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(pedidoCreado);
+    }
+
+    @PutMapping("/{id}/estado")
+    public PedidoResponse actualizarEstado(
+            @PathVariable Long id,
+            @Valid @RequestBody EstadoPedidoRequest request) {
+
+        return service.actualizarEstado(id, request.getEstado());
     }
 }

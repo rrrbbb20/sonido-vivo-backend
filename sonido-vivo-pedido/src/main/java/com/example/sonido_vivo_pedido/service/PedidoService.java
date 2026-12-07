@@ -169,6 +169,44 @@ public class PedidoService {
         return convertirRespuesta(pedidoGuardado);
     }
 
+    @Transactional
+    public PedidoResponse actualizarEstado(Long id, String nuevoEstado) {
+        Pedido pedido = pedidoRepository.findById(id)
+                .orElseThrow(() ->
+                        new RecursoNoEncontradoException(
+                                "Pedido no encontrado: " + id
+                        )
+                );
+
+        if (!"DESPACHO".equalsIgnoreCase(pedido.getTipoEntrega())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "La actualización de estado solo está habilitada para pedidos con despacho"
+            );
+        }
+
+        String estadoActual = pedido.getEstado();
+
+        boolean transicionValida =
+                ("EN_PREPARACION".equals(estadoActual)
+                        && "EN_CAMINO".equals(nuevoEstado))
+                || ("EN_CAMINO".equals(estadoActual)
+                        && "ENTREGADO".equals(nuevoEstado));
+
+        if (!transicionValida) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Transición de estado no permitida: "
+                            + estadoActual + " a " + nuevoEstado
+            );
+        }
+
+        pedido.setEstado(nuevoEstado);
+
+        Pedido pedidoActualizado = pedidoRepository.save(pedido);
+        return convertirRespuesta(pedidoActualizado);
+    }
+
     private PedidoResponse convertirRespuesta(Pedido pedido) {
         List<DetallePedidoResponse> detalles =
                 detallePedidoRepository.findByPedidoId(pedido.getId())
