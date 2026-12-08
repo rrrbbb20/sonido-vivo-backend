@@ -35,6 +35,25 @@ public class PedidoController {
         return service.listar();
     }
 
+    @GetMapping("/mis-pedidos")
+    public List<PedidoResponse> listarMisPedidos(
+            @RequestHeader("Authorization") String authorizationHeader,
+            Authentication authentication) {
+
+        if (authentication == null
+                || !(authentication.getDetails() instanceof Long usuarioId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "No se pudo identificar al usuario del token"
+            );
+        }
+
+        return service.listarPorUsuario(
+                usuarioId,
+                authorizationHeader
+        );
+    }
+
     @GetMapping("/{id}")
     public PedidoResponse buscarPorId(@PathVariable Long id) {
         return service.buscarPorId(id);
@@ -46,7 +65,8 @@ public class PedidoController {
             @RequestHeader("Authorization") String authorizationHeader,
             Authentication authentication) {
 
-        if (!(authentication.getDetails() instanceof Long usuarioId)) {
+        if (authentication == null
+                || !(authentication.getDetails() instanceof Long usuarioId)) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "No se pudo identificar al usuario del token"

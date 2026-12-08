@@ -49,6 +49,38 @@ public class PedidoService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<PedidoResponse> listarPorUsuario(
+            Long usuarioId,
+            String authorizationHeader) {
+
+        if (usuarioId == null || usuarioId <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "No se pudo identificar al usuario autenticado"
+            );
+        }
+
+        ClienteInfo cliente = clienteClient.buscarPorUsuarioId(
+                usuarioId,
+                authorizationHeader
+        );
+
+        if (cliente.getId() == null
+                || !usuarioId.equals(cliente.getUsuarioId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "No se pudo validar el perfil del cliente"
+            );
+        }
+
+        return pedidoRepository
+                .findByClienteIdOrderByFechaPedidoDesc(cliente.getId())
+                .stream()
+                .map(this::convertirRespuesta)
+                .toList();
+    }
+
     public PedidoResponse buscarPorId(Long id) {
         Pedido pedido = pedidoRepository.findById(id)
                 .orElseThrow(() ->
