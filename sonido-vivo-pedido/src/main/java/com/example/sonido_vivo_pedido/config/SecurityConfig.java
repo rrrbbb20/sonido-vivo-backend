@@ -45,6 +45,11 @@ public class SecurityConfig {
 
                         .requestMatchers(
                                 HttpMethod.GET,
+                                "/api/v1/pedidos/mis-pedidos"
+                        ).hasRole("CLIENTE")
+
+                        .requestMatchers(
+                                HttpMethod.GET,
                                 "/api/v1/pedidos"
                         ).hasAnyRole("VENDEDOR", "ADMINISTRADOR")
 

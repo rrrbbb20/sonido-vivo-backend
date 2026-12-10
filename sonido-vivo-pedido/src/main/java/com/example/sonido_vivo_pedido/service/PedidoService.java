@@ -1,8 +1,12 @@
 package com.example.sonido_vivo_pedido.service;
 
+import com.example.sonido_vivo_pedido.client.ClienteClient;
 import com.example.sonido_vivo_pedido.client.ProductoClient;
+import com.example.sonido_vivo_pedido.dto.ClienteInfo;
 import com.example.sonido_vivo_pedido.dto.DetallePedidoRequest;
+import com.example.sonido_vivo_pedido.dto.DetallePedidoResponse;
 import com.example.sonido_vivo_pedido.dto.PedidoRequest;
+import com.example.sonido_vivo_pedido.dto.PedidoResponse;
 import com.example.sonido_vivo_pedido.dto.ProductoInfo;
 import com.example.sonido_vivo_pedido.exception.RecursoNoEncontradoException;
 import com.example.sonido_vivo_pedido.model.DetallePedido;
@@ -25,33 +29,101 @@ public class PedidoService {
     private final PedidoRepository pedidoRepository;
     private final DetallePedidoRepository detallePedidoRepository;
     private final ProductoClient productoClient;
+    private final ClienteClient clienteClient;
 
     public PedidoService(
             PedidoRepository pedidoRepository,
             DetallePedidoRepository detallePedidoRepository,
-            ProductoClient productoClient) {
+            ProductoClient productoClient,
+            ClienteClient clienteClient) {
         this.pedidoRepository = pedidoRepository;
         this.detallePedidoRepository = detallePedidoRepository;
         this.productoClient = productoClient;
+        this.clienteClient = clienteClient;
     }
 
-    public List<Pedido> listar() {
-        return pedidoRepository.findAll();
+    public List<PedidoResponse> listar() {
+        return pedidoRepository.findAll()
+                .stream()
+                .map(this::convertirRespuesta)
+                .toList();
     }
 
-    public Pedido buscarPorId(Long id) {
-        return pedidoRepository.findById(id)
+    @Transactional(readOnly = true)
+    public List<PedidoResponse> listarPorUsuario(
+            Long usuarioId,
+            String authorizationHeader) {
+
+        if (usuarioId == null || usuarioId <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "No se pudo identificar al usuario autenticado"
+            );
+        }
+
+        ClienteInfo cliente = clienteClient.buscarPorUsuarioId(
+                usuarioId,
+                authorizationHeader
+        );
+
+        if (cliente.getId() == null
+                || !usuarioId.equals(cliente.getUsuarioId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "No se pudo validar el perfil del cliente"
+            );
+        }
+
+        return pedidoRepository
+                .findByClienteIdOrderByFechaPedidoDesc(cliente.getId())
+                .stream()
+                .map(this::convertirRespuesta)
+                .toList();
+    }
+
+    public PedidoResponse buscarPorId(Long id) {
+        Pedido pedido = pedidoRepository.findById(id)
                 .orElseThrow(() ->
                         new RecursoNoEncontradoException(
                                 "Pedido no encontrado: " + id
                         )
                 );
+
+        return convertirRespuesta(pedido);
     }
 
     @Transactional
-    public Pedido crear(
+    public PedidoResponse crear(
             PedidoRequest request,
-            String authorizationHeader) {
+            String authorizationHeader,
+            Long usuarioId) {
+
+        if (usuarioId == null || usuarioId <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "No se pudo identificar al usuario autenticado"
+            );
+        }
+
+        ClienteInfo cliente = clienteClient.buscarPorUsuarioId(
+                usuarioId,
+                authorizationHeader
+        );
+
+        if (cliente.getId() == null
+                || !usuarioId.equals(cliente.getUsuarioId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "No se pudo validar el perfil del cliente"
+            );
+        }
+
+        if (!cliente.getId().equals(request.getClienteId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El pedido no corresponde al cliente autenticado"
+            );
+        }
 
         if ("DESPACHO".equalsIgnoreCase(request.getTipoEntrega())
                 && (request.getDireccionEntrega() == null
@@ -113,7 +185,7 @@ public class PedidoService {
         }
 
         Pedido pedido = new Pedido();
-        pedido.setClienteId(request.getClienteId());
+        pedido.setClienteId(cliente.getId());
         pedido.setEstado("EN_PREPARACION");
         pedido.setTipoEntrega(request.getTipoEntrega());
         pedido.setDireccionEntrega(request.getDireccionEntrega());
@@ -126,6 +198,70 @@ public class PedidoService {
             detallePedidoRepository.save(detalle);
         }
 
-        return pedidoGuardado;
+        return convertirRespuesta(pedidoGuardado);
+    }
+
+    @Transactional
+    public PedidoResponse actualizarEstado(Long id, String nuevoEstado) {
+        Pedido pedido = pedidoRepository.findById(id)
+                .orElseThrow(() ->
+                        new RecursoNoEncontradoException(
+                                "Pedido no encontrado: " + id
+                        )
+                );
+
+        if (!"DESPACHO".equalsIgnoreCase(pedido.getTipoEntrega())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "La actualización de estado solo está habilitada para pedidos con despacho"
+            );
+        }
+
+        String estadoActual = pedido.getEstado();
+
+        boolean transicionValida =
+                ("EN_PREPARACION".equals(estadoActual)
+                        && "EN_CAMINO".equals(nuevoEstado))
+                || ("EN_CAMINO".equals(estadoActual)
+                        && "ENTREGADO".equals(nuevoEstado));
+
+        if (!transicionValida) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Transición de estado no permitida: "
+                            + estadoActual + " a " + nuevoEstado
+            );
+        }
+
+        pedido.setEstado(nuevoEstado);
+
+        Pedido pedidoActualizado = pedidoRepository.save(pedido);
+        return convertirRespuesta(pedidoActualizado);
+    }
+
+    private PedidoResponse convertirRespuesta(Pedido pedido) {
+        List<DetallePedidoResponse> detalles =
+                detallePedidoRepository.findByPedidoId(pedido.getId())
+                        .stream()
+                        .map(detalle -> new DetallePedidoResponse(
+                                detalle.getId(),
+                                detalle.getProductoId(),
+                                detalle.getCantidad(),
+                                detalle.getPrecioUnitario(),
+                                detalle.getPrecioUnitario()
+                                        * detalle.getCantidad()
+                        ))
+                        .toList();
+
+        return new PedidoResponse(
+                pedido.getId(),
+                pedido.getClienteId(),
+                pedido.getFechaPedido(),
+                pedido.getEstado(),
+                pedido.getTipoEntrega(),
+                pedido.getDireccionEntrega(),
+                pedido.getTotal(),
+                detalles
+        );
     }
 }
