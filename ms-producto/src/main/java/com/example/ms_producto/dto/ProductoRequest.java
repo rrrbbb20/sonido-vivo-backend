@@ -1,4 +1,3 @@
-
 package com.example.ms_producto.dto;
 
 import jakarta.validation.constraints.Min;
@@ -6,9 +5,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Data
 public class ProductoRequest {
@@ -33,7 +29,7 @@ public class ProductoRequest {
     private String descripcionBreve;
 
     @NotNull(message = "El precio es obligatorio")
-    @Min(value = 0, message = "El precio no puede ser negativo")
+    @Min(value = 1, message = "El precio debe ser mayor que cero")
     private Integer precio;
 
     @NotNull(message = "El stock es obligatorio")
