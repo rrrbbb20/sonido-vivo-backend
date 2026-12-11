@@ -98,6 +98,15 @@ public class PedidoService {
             String authorizationHeader,
             Long usuarioId) {
 
+        String tipoEntrega = request.getTipoEntrega().trim();
+
+        if (!"DESPACHO".equalsIgnoreCase(tipoEntrega)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El tipo de entrega debe ser DESPACHO"
+            );
+        }
+
         if (usuarioId == null || usuarioId <= 0) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
@@ -125,9 +134,8 @@ public class PedidoService {
             );
         }
 
-        if ("DESPACHO".equalsIgnoreCase(request.getTipoEntrega())
-                && (request.getDireccionEntrega() == null
-                || request.getDireccionEntrega().isBlank())) {
+        if (request.getDireccionEntrega() == null
+                || request.getDireccionEntrega().isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "La dirección es obligatoria para pedidos con despacho"
@@ -187,8 +195,8 @@ public class PedidoService {
         Pedido pedido = new Pedido();
         pedido.setClienteId(cliente.getId());
         pedido.setEstado("EN_PREPARACION");
-        pedido.setTipoEntrega(request.getTipoEntrega());
-        pedido.setDireccionEntrega(request.getDireccionEntrega());
+        pedido.setTipoEntrega(tipoEntrega);
+        pedido.setDireccionEntrega(request.getDireccionEntrega().trim());
         pedido.setTotal(total);
 
         Pedido pedidoGuardado = pedidoRepository.save(pedido);

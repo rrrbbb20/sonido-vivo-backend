@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -21,8 +22,10 @@ public class PedidoRequest {
     private Long clienteId;
 
     @NotBlank(message = "El tipo de entrega es obligatorio")
+    @Size(max = 30, message = "El tipo de entrega no puede superar los 30 caracteres")
     private String tipoEntrega;
 
+    @Size(max = 255, message = "La dirección no puede superar los 255 caracteres")
     private String direccionEntrega;
 
     @NotEmpty(message = "El pedido debe incluir al menos un producto")
